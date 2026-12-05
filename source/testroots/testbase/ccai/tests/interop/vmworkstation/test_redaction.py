@@ -115,3 +115,28 @@ def test_run_program_failure_exception_redacted() -> None:
     assert _SECRET not in error.message
     assert _SECRET not in str(error)
     assert _SECRET not in error.command
+
+
+def test_guest_credential_repr_omits_password() -> None:
+    """
+        MYT-663: printing or logging a credential must not show the
+        password; the username stays visible.
+    """
+    cred = _cred()
+    assert _SECRET not in repr(cred)
+    assert _SECRET not in str(cred)
+    assert _SECRET not in "{}".format([cred])
+    assert "username='u'" in repr(cred)
+
+
+def test_guest_credential_password_is_still_a_normal_field() -> None:
+    """
+        MYT-663: hiding the password from repr changes nothing else: it is
+        still the second positional argument, readable, and part of
+        equality.
+    """
+    cred = GuestCredential("u", _SECRET)
+    assert cred.password == _SECRET
+    assert cred == _cred()
+    assert cred != GuestCredential(username="u", password="other")
+
