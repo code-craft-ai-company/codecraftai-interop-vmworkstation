@@ -22,7 +22,11 @@ import os
 
 from typing import List, Optional
 
-from ccai.interfaces.icommandrunner import ICommandRunner, RunResult
+from ccai.interfaces.icommandrunner import (
+    ICommandRunner,
+    RunResult,
+    SecretArg,
+)
 
 from ccai.interop.vmworkstation.aspectsvmworkstation import (
     AspectsVMWorkstation,
@@ -442,11 +446,12 @@ class VMWorkstationClient:
         else:
             program_args = list(args)
 
-        subcommand_args: List[str] = [
-            "-gu", guest_credential.username,
-            "-gp", guest_credential.password,
+        subcommand_args: List[str] = _guest_auth_args(
+            guest_credential=guest_credential,
+        )
+        subcommand_args.extend([
             "runProgramInGuest", vmx_path,
-        ]
+        ])
         if no_wait is True:
             subcommand_args.append("-noWait")
         if active_window is True:
@@ -491,12 +496,13 @@ class VMWorkstationClient:
 
             :returns: The :class:`VMWorkstationActionResult`.
         """
-        subcommand_args: List[str] = [
-            "-gu", guest_credential.username,
-            "-gp", guest_credential.password,
+        subcommand_args: List[str] = _guest_auth_args(
+            guest_credential=guest_credential,
+        )
+        subcommand_args.extend([
             "copyFileFromHostToGuest", vmx_path,
             source, target,
-        ]
+        ])
         detail = "copy_file_to_guest {} -> {}".format(source, target)
 
         dry = self._short_circuit_dry_run(
@@ -534,12 +540,13 @@ class VMWorkstationClient:
 
             :returns: The :class:`VMWorkstationActionResult`.
         """
-        subcommand_args: List[str] = [
-            "-gu", guest_credential.username,
-            "-gp", guest_credential.password,
+        subcommand_args: List[str] = _guest_auth_args(
+            guest_credential=guest_credential,
+        )
+        subcommand_args.extend([
             "copyFileFromGuestToHost", vmx_path,
             source, target,
-        ]
+        ])
         detail = "copy_file_from_guest {} -> {}".format(source, target)
 
         dry = self._short_circuit_dry_run(
@@ -746,6 +753,27 @@ class VMWorkstationClient:
 # ----------------------------------------------------------------------
 # Module-level helpers
 # ----------------------------------------------------------------------
+
+
+def _guest_auth_args(*, guest_credential: GuestCredential) -> List[str]:
+    """
+        Build the ``-gu <username> -gp <password>`` argv prefix for a
+        guest-exec verb. The password is a :class:`SecretArg`, so a runner
+        that declares ``secret_args`` redacts it in its logs.
+
+        ``vmrun`` only takes the guest password as this argument, so it is
+        still in the ``vmrun`` process argv (and the host's process list)
+        while the verb runs.
+
+        :param guest_credential: Guest OS credentials.
+
+        :returns: A new argv list.
+    """
+    rtnval: List[str] = [
+        "-gu", guest_credential.username,
+        "-gp", SecretArg(guest_credential.password),
+    ]
+    return rtnval
 
 
 def _map_tools_state(*, payload: str) -> ToolsState:

@@ -17,6 +17,15 @@ Highlights
 - ``AspectsVMWorkstation`` extends the generic ``Aspects`` with ``dry_run``, ``elevated``, ``command_timeout``, and ``raise_on_failure``.
 - Same package works locally (via ``LocalCommandRunner``) and remotely (via ``SSHCommandRunner``) without any client-side changes.
 
+Guest Password Handling
+=======================
+
+``vmrun`` takes the guest password only as the command-line argument after ``-gp`` (and an encrypted VM's password only after ``-vp``); it has no stdin, file or environment alternative. So:
+
+- **The password is still in the ``vmrun`` process argv.** While a guest-exec verb runs it can appear in the process list of the host that runs ``vmrun`` (``ps``, Task Manager, audit logs that record command lines). Nothing this package does can change that.
+- **Logs are covered.** The client passes the password to the ``ICommandRunner`` as a ``SecretArg`` (from ``codecraftai-foundations`` 1.4.0). A runner that declares ``secret_args`` in its ``capabilities`` replaces it with a placeholder in every log line. A runner that does not declare ``secret_args`` still runs the command correctly but may log the password as it logs any argument; use a runner that declares it if the runner's logs matter.
+- The argv this package stores on results (``command``) and puts in ``VMRunCommandError`` messages is always redacted (``redact_argv``), whatever the runner, and ``GuestCredential`` leaves the password out of ``repr()``/``str()``.
+
 Repository Structure
 ====================
 
