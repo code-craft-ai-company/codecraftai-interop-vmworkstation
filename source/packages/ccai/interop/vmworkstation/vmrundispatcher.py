@@ -27,7 +27,10 @@ from ccai.interop.vmworkstation.aspectsvmworkstation import (
     AspectsVMWorkstation,
 )
 from ccai.interop.vmworkstation.exceptions import VMRunCommandError
-from ccai.interop.vmworkstation.redaction import redact_argv
+from ccai.interop.vmworkstation.redaction import (
+    mark_secret_argv,
+    redact_argv,
+)
 from ccai.interop.vmworkstation.results import (
     VMWorkstationActionResult,
     VMWorkstationActionStatus,
@@ -41,6 +44,12 @@ class VMRunDispatcher:
 
         The dispatcher is deliberately small: argv prefix + invocation +
         result mapping. Output parsing belongs in the caller (the client).
+
+        Secret argv elements (the value after ``-gp`` or ``-vp``) reach the
+        runner as :class:`ccai.interfaces.icommandrunner.SecretArg`: a
+        runner that declares ``secret_args`` redacts them in its logs, any
+        other runner runs them as plain strings. The argv copies stored on
+        results and exceptions are always redacted.
 
         :param runner: The injected command runner.
         :param vmrun_path: Absolute path to the ``vmrun`` executable, or the
@@ -86,10 +95,12 @@ class VMRunDispatcher:
                 its parameters, e.g. ``["start", vmx, "nogui"]``.
 
             :returns: The full argv beginning with the ``vmrun`` executable.
+                The value after a secret flag (``-gp``, ``-vp``) is a
+                :class:`ccai.interfaces.icommandrunner.SecretArg`.
         """
         argv: List[str] = [self._vmrun_path, "-T", self._host_type]
         argv.extend(subcommand_args)
-        rtnval = argv
+        rtnval = mark_secret_argv(argv=argv)
         return rtnval
 
     def dispatch(
